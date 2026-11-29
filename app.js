@@ -420,8 +420,18 @@ app.post("/register", authLimiter, async (req, res) => {
         emailVerificationExpires: Date.now() + 15 * 60 * 1000
     });
 
+    const apiBaseUrl = (
+        process.env.API_BASE_URL ||
+        process.env.RENDER_EXTERNAL_URL ||
+        ""
+    ).replace(/\/+$/, "");
+
+    if (!apiBaseUrl) {
+        throw new Error("API_BASE_URL is not configured");
+    }
+
     const verificationUrl =
-        `http://localhost:3000/verify-email?token=${verificationToken}`;
+        `${apiBaseUrl}/verify-email?token=${verificationToken}`;
 
     await sendEmail({
         to: user.email,
@@ -463,6 +473,12 @@ app.post("/login", authLimiter, async (req, res) => {
     const matches = await bcrypt.compare(password, user.password);
     if (!matches) {
         return res.status(401).json({ message: "Invalid email or password" });
+    }
+    if (!user.isEmailVerified) {
+        return res.status(403).json({
+            message: "Please verify your email before signing in.",
+            requiresEmailVerification: true,
+        });
     }
     const token = jwt.sign(
         {

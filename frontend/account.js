@@ -76,6 +76,7 @@ function switchAuthView(view) {
 
     showAuthError("login-error");
     showAuthError("register-error");
+    showAuthSuccess("register-success");
 }
 
 function getReturnUrl() {
@@ -159,10 +160,13 @@ async function submitLogin(event) {
 
 async function submitRegistration(event) {
     event.preventDefault();
+
     showAuthError("register-error");
+    showAuthSuccess("register-success");
 
     const button = account$("#register-submit");
     const formData = new FormData(event.currentTarget);
+
     button.disabled = true;
     button.textContent = "Creating account...";
 
@@ -177,28 +181,24 @@ async function submitRegistration(event) {
             }),
         });
 
-        // Registration endpoint creates the account but does not return a token.
-        const loginData = await accountApi("/login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                email: formData.get("email"),
-                password: formData.get("password"),
-            }),
-        });
+        showAuthSuccess(
+            "register-success",
+            "Account created! Please check your email and click the verification link before signing in."
+        );
 
-        if (!loginData.token) {
-            throw new Error("Account created. Please sign in.");
-        }
+        event.currentTarget.reset();
 
-        finishSignIn(loginData.token);
     } catch (error) {
-        showAuthError("register-error", error.message || "Could not create account.");
+        showAuthError(
+            "register-error",
+            error.message || "Could not create account."
+        );
     } finally {
         button.disabled = false;
         button.textContent = "Create account";
     }
 }
+
 
 async function submitUsername(event) {
     event.preventDefault();

@@ -1,7 +1,24 @@
 require("dotenv").config();
 
-if (!process.env.JWT_SECRET || !process.env.MONGO_URI) {
-    throw new Error("Set JWT_SECRET and MONGO_URI in .env");
+const requiredEnvVariables = [
+    "JWT_SECRET",
+    "MONGO_URI",
+    "CLOUDINARY_CLOUD_NAME",
+    "CLOUDINARY_API_KEY",
+    "CLOUDINARY_API_SECRET",
+    "RAZORPAY_KEY_ID",
+    "RAZORPAY_KEY_SECRET",
+    "RAZORPAY_WEBHOOK_SECRET",
+];
+
+const missingEnvVariables = requiredEnvVariables.filter(
+    (key) => !process.env[key]
+);
+
+if (missingEnvVariables.length > 0) {
+    throw new Error(
+        `Missing required environment variables: ${missingEnvVariables.join(", ")}`
+    );
 }
 
 const mongoose = require("mongoose");

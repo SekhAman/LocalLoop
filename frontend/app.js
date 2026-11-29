@@ -661,9 +661,15 @@ async function submitListing(event) {
 
     const form = $("#listing-form");
     const formData = new FormData(form);
+
+    // Remove frontend-only ID before sending data to backend
+    formData.delete("id");
+
     const id = $("#listing-id").value;
     const method = id ? "PATCH" : "POST";
-    const path = id ? `/services/${encodeURIComponent(id)}` : "/services";
+    const path = id
+        ? `/services/${encodeURIComponent(id)}`
+        : "/services";
 
     // Don't send the blank file input as a file. On edit, no selected file means
     // the existing image stays unchanged.
@@ -828,27 +834,27 @@ function handleDelegatedClick(event) {
 
     const cursorAction = target.dataset.cursorAction;
 
-if (cursorAction === "next" && state.nextCursor) {
-    state.cursorStack = state.cursorStack.slice(
-        0,
-        state.cursorIndex + 1
-    );
+    if (cursorAction === "next" && state.nextCursor) {
+        state.cursorStack = state.cursorStack.slice(
+            0,
+            state.cursorIndex + 1
+        );
 
-    state.cursorStack.push(state.nextCursor);
-    state.cursorIndex++;
+        state.cursorStack.push(state.nextCursor);
+        state.cursorIndex++;
 
-    loadServices();
-    $("#listing-section")?.scrollIntoView({ behavior: "smooth" });
-    return;
-}
+        loadServices();
+        $("#listing-section")?.scrollIntoView({ behavior: "smooth" });
+        return;
+    }
 
-if (cursorAction === "previous" && state.cursorIndex > 0) {
-    state.cursorIndex--;
+    if (cursorAction === "previous" && state.cursorIndex > 0) {
+        state.cursorIndex--;
 
-    loadServices();
-    $("#listing-section")?.scrollIntoView({ behavior: "smooth" });
-    return;
-}
+        loadServices();
+        $("#listing-section")?.scrollIntoView({ behavior: "smooth" });
+        return;
+    }
 
     if (target.matches("[data-action='create-listing']") || target.id === "add-listing-button") {
         openListingForm();
