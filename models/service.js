@@ -56,4 +56,10 @@ const serviceSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
+serviceSchema.index({ location: 1 });
+
+serviceSchema.index({ category: 1, location: 1 });
+
+serviceSchema.index({ createdAt: -1, _id: -1 });
+
 module.exports = mongoose.model("Service", serviceSchema);

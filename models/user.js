@@ -18,6 +18,24 @@ const userSchema = new mongoose.Schema({
         lowercase: true,
         match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     },
+    isEmailVerified: {
+        type: Boolean,
+        default: false
+    },
+    emailVerificationToken: {
+        type: String
+    },
+    emailVerificationExpires: {
+        type: Date
+    },
+    emailVerificationResendCount: {
+        type: Number,
+        default: 0
+    },
+    emailVerificationResendWindowStart: {
+        type: Date,
+        default: null
+    },
     publicContactEmail: {
         type: String,
         trim: true,
@@ -42,4 +60,5 @@ const userSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 
-module.exports = mongoose.model("User", userSchema);
+module.exports = mongoose.models.User ||
+    mongoose.model("User", userSchema);

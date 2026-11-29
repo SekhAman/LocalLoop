@@ -1,0 +1,490 @@
+openapi: 3.0.3
+
+info:
+  title: LocalLoop API
+  description: API documentation for the LocalLoop marketplace
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+
+tags:
+  - name: Authentication
+    description: User registration and login
+  - name: User
+    description: User account information
+
+paths:
+  /register:
+    post:
+      tags:
+        - Authentication
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - email
+                - password
+              properties:
+                name:
+                  type: string
+                  example: Aman
+                email:
+                  type: string
+                  example: aman@example.com
+                password:
+                  type: string
+                  minLength: 8
+                  example: password123
+      responses:
+        "201":
+          description: Registration successful
+        "400":
+          description: Required information missing or invalid
+        "409":
+          description: Email already registered
+
+  /login:
+    post:
+      tags:
+        - Authentication
+      summary: Login to LocalLoop
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  example: aman@example.com
+                password:
+                  type: string
+                  example: password123
+      responses:
+        "200":
+          description: Login successful; returns JWT token
+        "400":
+          description: Email and password are required
+        "401":
+          description: Invalid email or password
+
+  /me:
+    get:
+      tags:
+        - User
+      summary: Get logged-in user's profile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: User profile returned successfully
+        "401":
+          description: Authentication required or token invalid
+        "404":
+          description: User not found
+
+    delete:
+      tags:
+        - User
+      summary: Delete account and owned services
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Account and services deleted
+        "401":
+          description: Unauthorized
+        "404":
+          description: User not found
+
+  /me/change/username:
+    patch:
+      tags:
+        - User
+      summary: Change username
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 80
+                  example: Aman
+      responses:
+        "200":
+          description: Name updated successfully
+        "400":
+          description: Invalid name
+        "401":
+          description: Unauthorized
+        "404":
+          description: User not found
+        "409":
+          description: Username already taken
+
+  /me/change/password:
+    patch:
+      tags:
+        - User
+      summary: Change password
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - currentPassword
+                - newPassword
+              properties:
+                currentPassword:
+                  type: string
+                  example: oldpassword123
+                newPassword:
+                  type: string
+                  minLength: 8
+                  example: newpassword123
+      responses:
+        "200":
+          description: Password updated successfully
+        "400":
+          description: Invalid password data
+        "401":
+          description: Incorrect current password or unauthorized
+        "404":
+          description: User not found
+
+  /me/public-contact-email:
+    patch:
+      tags:
+        - User
+      summary: Update public contact email
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - publicContactEmail
+              properties:
+                publicContactEmail:
+                  type: string
+                  example: contact@example.com
+                  description: Use an empty string to clear the email
+      responses:
+        "200":
+          description: Public contact email updated
+        "400":
+          description: Invalid email address
+        "401":
+          description: Unauthorized
+        "404":
+          description: User not found
+
+  /logout:
+    post:
+      tags:
+        - Authentication
+      summary: Log out the current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Logged out successfully
+        "401":
+          description: Unauthorized
+
+  /services:
+    get:
+      tags:
+        - Services
+      summary: Get all services
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+          description: Page number
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+            maximum: 50
+          description: Number of services per page
+        - in: query
+          name: search
+          schema:
+            type: string
+          description: Search service name, description, category or location
+        - in: query
+          name: location
+          schema:
+            type: string
+          description: Filter by location
+        - in: query
+          name: category
+          schema:
+            type: string
+          description: Filter by category
+      responses:
+        "200":
+          description: Services and pagination information returned
+
+    post:
+      tags:
+        - Services
+      summary: Create a new service
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - name
+                - description
+                - price
+                - category
+                - location
+              properties:
+                name:
+                  type: string
+                  example: Home Cleaning
+                description:
+                  type: string
+                  example: Professional home cleaning service
+                price:
+                  type: string
+                  example: "500"
+                category:
+                  type: string
+                  example: Cleaning
+                location:
+                  type: string
+                  example: Udaipur
+                contactPhone:
+                  type: string
+                  example: "9876543210"
+                image:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Service created successfully
+        "400":
+          description: Invalid service data, category or image
+        "401":
+          description: Unauthorized
+        "500":
+          description: Image uploads are not configured
+
+  /services/{id}:
+    get:
+      tags:
+        - Services
+      summary: Get a service by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: MongoDB service ID
+      responses:
+        "200":
+          description: Service returned successfully
+        "400":
+          description: Invalid service ID
+        "404":
+          description: Service not found
+
+    patch:
+      tags:
+        - Services
+      summary: Update your service
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: MongoDB service ID
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: Updated Cleaning Service
+                description:
+                  type: string
+                  example: Updated service description
+                price:
+                  type: string
+                  example: "600"
+                category:
+                  type: string
+                  example: Cleaning
+                location:
+                  type: string
+                  example: Udaipur
+                contactPhone:
+                  type: string
+                  example: "9876543210"
+                image:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Service updated successfully
+        "400":
+          description: Invalid service ID or update data
+        "401":
+          description: Unauthorized
+        "403":
+          description: You can only edit your own services
+        "404":
+          description: Service not found
+        "500":
+          description: Image uploads are not configured
+
+    delete:
+      tags:
+        - Services
+      summary: Delete your service
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: MongoDB service ID
+      responses:
+        "200":
+          description: Service deleted successfully
+        "400":
+          description: Invalid service ID
+        "401":
+          description: Unauthorized
+        "403":
+          description: You can only delete your own services
+        "404":
+          description: Service not found
+
+  /me/services:
+    get:
+      tags:
+        - Services
+      summary: Get services created by logged-in user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: User's services returned
+        "401":
+          description: Unauthorized
+
+
+  /me/favorites:
+    get:
+      tags:
+        - Favorites
+      summary: Get logged-in user's favorite services
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Favorites returned successfully
+        "401":
+          description: Unauthorized
+        "404":
+          description: User not found
+
+  /me/favorites/{serviceId}:
+    post:
+      tags:
+        - Favorites
+      summary: Add a service to favorites
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: serviceId
+          required: true
+          schema:
+            type: string
+          description: MongoDB service ID
+      responses:
+        "200":
+          description: Added to favorites
+        "400":
+          description: Invalid service ID
+        "401":
+          description: Unauthorized
+        "404":
+          description: User or service not found
+
+    delete:
+      tags:
+        - Favorites
+      summary: Remove a service from favorites
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: serviceId
+          required: true
+          schema:
+            type: string
+          description: MongoDB service ID
+      responses:
+        "200":
+          description: Removed from favorites
+        "400":
+          description: Invalid service ID
+        "401":
+          description: Unauthorized
+        "404":
+          description: User not found
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

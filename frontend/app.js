@@ -26,8 +26,10 @@ const PLACEHOLDER_IMAGE =
 const state = {
     token: localStorage.getItem("token"),
     user: null,
-    page: 1,
     limit: 9,
+    cursorStack: [null],
+    cursorIndex: 0,
+    nextCursor: null,
     search: "",
     location: "",
     category: "",
@@ -36,6 +38,12 @@ const state = {
     selectedFile: null,
     favorites: new Set(),
 };
+
+function resetPagination() {
+    state.cursorStack = [null];
+    state.cursorIndex = 0;
+    state.nextCursor = null;
+}
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -179,11 +187,12 @@ async function loadFavoriteIds() {
     }
 }
 
-function getSearchParams(page = 1) {
+function getSearchParams(cursor = null) {
     const params = new URLSearchParams({
-        page: String(page),
         limit: String(state.limit),
     });
+
+    if (cursor) params.set("cursor", cursor);
 
     if (state.search) params.set("search", state.search);
     if (state.location) params.set("location", state.location);
@@ -315,10 +324,11 @@ async function loadServices() {
     grid.innerHTML = "";
 
     try {
-        const params = getSearchParams(state.page);
+        const cursor = state.cursorStack[state.cursorIndex];
+        const params = getSearchParams(cursor);
         const data = await api(`/services?${params}`);
         const services = data.services || [];
-        state.totalPages = Math.max(1, Number(data.pagination?.pages) || 1);
+        state.nextCursor = data.pagination?.nextCursor || null;
 
         grid.innerHTML = services.map((service) => cardMarkup(service)).join("");
         setStatus(status);
@@ -329,7 +339,7 @@ async function loadServices() {
         const summary = $("#results-summary");
         if (summary) {
             summary.textContent = state.search || state.location || state.category
-                ? `${data.pagination?.total ?? services.length} services found`
+                ? `${services.length} services shown on this page`
                 : "The latest services from your community.";
         }
 
@@ -351,26 +361,22 @@ function renderPagination(pagination = {}) {
     const container = $("#pagination");
     if (!container) return;
 
-    const pages = Math.max(1, Number(pagination.pages) || 1);
-    const current = Math.max(1, Number(pagination.page) || state.page);
-    state.totalPages = pages;
-
-    if (pages <= 1) {
-        container.innerHTML = "";
-        return;
-    }
-
     let html = "";
-    if (current > 1) {
-        html += `<button type="button" data-page="${current - 1}" aria-label="Previous page">‹</button>`;
+
+    if (state.cursorIndex > 0) {
+        html += `
+            <button type="button" data-cursor-action="previous">
+                Previous
+            </button>
+        `;
     }
 
-    for (let page = 1; page <= pages; page += 1) {
-        html += `<button type="button" data-page="${page}" ${page === current ? 'aria-current="page"' : ""}>${page}</button>`;
-    }
-
-    if (current < pages) {
-        html += `<button type="button" data-page="${current + 1}" aria-label="Next page">›</button>`;
+    if (pagination.hasMore) {
+        html += `
+            <button type="button" data-cursor-action="next">
+                Next
+            </button>
+        `;
     }
 
     container.innerHTML = html;
@@ -380,7 +386,7 @@ async function searchServices() {
     state.search = $("#hero-keyword")?.value.trim() || $("#header-keyword")?.value.trim() || "";
     state.location = $("#hero-location")?.value.trim() || $("#header-location")?.value.trim() || "";
     state.category = "";
-    state.page = 1;
+    resetPagination();
     renderCategories();
     await loadServices();
 }
@@ -743,7 +749,7 @@ function readHash() {
     state.search = "";
     state.location = "";
     state.category = "";
-    state.page = 1;
+    resetPagination();
     syncSearchInputs();
     loadServices();
 }
@@ -757,7 +763,7 @@ function handleDelegatedClick(event) {
         state.search = "";
         state.location = "";
         state.category = "";
-        state.page = 1;
+        resetPagination();
         syncSearchInputs();
         location.hash = "browse";
         loadServices();
@@ -813,20 +819,36 @@ function handleDelegatedClick(event) {
         state.category = category;
         state.search = "";
         state.location = "";
-        state.page = 1;
+        resetPagination();
         syncSearchInputs();
         renderCategories();
         loadServices();
         return;
     }
 
-    const page = target.dataset.page;
-    if (page) {
-        state.page = Number(page);
-        loadServices();
-        $("#listing-section")?.scrollIntoView({ behavior: "smooth" });
-        return;
-    }
+    const cursorAction = target.dataset.cursorAction;
+
+if (cursorAction === "next" && state.nextCursor) {
+    state.cursorStack = state.cursorStack.slice(
+        0,
+        state.cursorIndex + 1
+    );
+
+    state.cursorStack.push(state.nextCursor);
+    state.cursorIndex++;
+
+    loadServices();
+    $("#listing-section")?.scrollIntoView({ behavior: "smooth" });
+    return;
+}
+
+if (cursorAction === "previous" && state.cursorIndex > 0) {
+    state.cursorIndex--;
+
+    loadServices();
+    $("#listing-section")?.scrollIntoView({ behavior: "smooth" });
+    return;
+}
 
     if (target.matches("[data-action='create-listing']") || target.id === "add-listing-button") {
         openListingForm();
@@ -851,7 +873,7 @@ function init() {
         state.search = "";
         state.location = "";
         state.category = "";
-        state.page = 1;
+        resetPagination();
         syncSearchInputs();
         renderCategories();
         loadServices();
@@ -861,7 +883,7 @@ function init() {
         state.search = "";
         state.location = "";
         state.category = "";
-        state.page = 1;
+        resetPagination();
         syncSearchInputs();
         renderCategories();
         loadServices();
