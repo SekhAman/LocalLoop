@@ -90,7 +90,7 @@ async function sendWebhook(rawBody, eventId, signature) {
         .set("Content-Type", "application/json")
         .set("X-Razorpay-Signature", signature)
         .set("x-razorpay-event-id", eventId)
-        .send(rawBody);
+        .send(rawBody.toString("utf8"));
 }
 
 describe("Razorpay webhooks", () => {
@@ -130,6 +130,8 @@ describe("Razorpay webhooks", () => {
             "event_captured_123",
             signature
         );
+
+        console.log("Webhook response:", response.status, response.body);
 
         expect(response.status).toBe(200);
 

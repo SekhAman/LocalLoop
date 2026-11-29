@@ -24,7 +24,7 @@ if (!testDatabase.includes("localloop_test")) {
 
 process.env.JWT_SECRET ||= "localloop-test-secret";
 
-process.env.RAZORPAY_WEBHOOK_SECRET ||= "localloop-test-webhook-secret";
+process.env.RAZORPAY_WEBHOOK_SECRET = "localloop-test-webhook-secret";
 
 
 beforeAll(async () => {
