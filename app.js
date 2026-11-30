@@ -28,7 +28,11 @@ const { publicContactEmailSchema } = require("./validation/accountSchemas");
 const sendEmail = require("./utils/sendEmail");
 const Order = require("./models/order");
 const Payment = require("./models/payment");
-const razorpay = require("./utils/razorpay");
+const paymentsEnabled = process.env.PAYMENTS_ENABLED !== "false";
+
+const razorpay = paymentsEnabled
+    ? require("./utils/razorpay")
+    : null;
 const WebhookEvent = require("./models/webhookEvent");
 const requestLogger = require("./middleware/requestLogger");
 const logger = require("./utils/logger");
@@ -70,6 +74,21 @@ app.use(cors({
 }));
 
 app.use(requestLogger);
+
+
+// Temporarily disable all payment and webhook endpoints.
+app.use(
+    ["/payments", "/webhooks/razorpay"],
+    (req, res, next) => {
+        if (!paymentsEnabled) {
+            return res.status(503).json({
+                message: "Payments are temporarily unavailable",
+            });
+        }
+
+        next();
+    }
+);
 
 
 app.post(
