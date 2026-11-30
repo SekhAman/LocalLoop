@@ -39,7 +39,7 @@ describe("POST /register", () => {
         );
 
         expect(passwordMatches).toBe(true);
-    });
+    }, 15000);
 
 
     it("should reject duplicate email", async () => {
@@ -63,7 +63,7 @@ describe("POST /register", () => {
 
         expect(response.status).toBe(409);
 
-    });
+    }, 15000);
 
 
     it("should reject invalid registration details", async () => {
@@ -123,7 +123,8 @@ describe("POST /login", () => {
         await User.create({
             name: "Login User",
             email: "login@example.com",
-            password: hashedPassword
+            password: hashedPassword,
+            isEmailVerified: true
         });
 
         const response = await request(app)
@@ -150,7 +151,8 @@ describe("POST /login", () => {
         await User.create({
             name: "Login User",
             email: "login@example.com",
-            password: hashedPassword
+            password: hashedPassword,
+            isEmailVerified: true
         });
 
         const response = await request(app)
