@@ -15,10 +15,6 @@ const requiredEnvVariables = [
     "CLOUDINARY_API_KEY",
     "CLOUDINARY_API_SECRET",
 
-    "RAZORPAY_KEY_ID",
-    "RAZORPAY_KEY_SECRET",
-    "RAZORPAY_WEBHOOK_SECRET",
-
     "EMAIL_USER",
     "EMAIL_PASS",
 
@@ -42,13 +38,33 @@ function validateEnvironment() {
         );
     }
 
-    if (
-        process.env.NODE_ENV === "production" &&
-        process.env.RAZORPAY_KEY_ID.startsWith("rzp_test_")
-    ) {
-        throw new Error(
-            "Production environment is using Razorpay test credentials"
-        );
+    const paymentsEnabled =
+        process.env.PAYMENTS_ENABLED !== "false";
+
+    if (paymentsEnabled) {
+        const paymentEnvVariables = [
+            "RAZORPAY_KEY_ID",
+            "RAZORPAY_KEY_SECRET",
+            "RAZORPAY_WEBHOOK_SECRET",
+        ];
+
+        const missingPaymentVariables =
+            paymentEnvVariables.filter(key => !process.env[key]);
+
+        if (missingPaymentVariables.length) {
+            throw new Error(
+                `Missing payment environment variables: ${missingPaymentVariables.join(", ")}`
+            );
+        }
+
+        if (
+            process.env.NODE_ENV === "production" &&
+            process.env.RAZORPAY_KEY_ID.startsWith("rzp_test_")
+        ) {
+            throw new Error(
+                "Production environment is using Razorpay test credentials"
+            );
+        }
     }
 }
 
