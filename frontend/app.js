@@ -454,19 +454,189 @@ function renderDetails(service) {
             : ""}
                 </div>
                 <div class="details-actions">
-                    ${state.token
-            ? `<button class="button button-primary" type="button" data-toggle-favorite="${escapeHtml(id)}">
-                            ${isFavorite ? "♥ Saved to favorites" : "♡ Save to favorites"}
-                            </button>`
-            : `<a class="button button-primary" href="${escapeHtml(accountUrl())}">Sign in to save</a>`}
-                    ${isOwner ? `
-                        <button class="button button-outline" type="button" data-edit-service="${escapeHtml(id)}">Edit listing</button>
-                        <button class="danger-button" type="button" data-delete-service="${escapeHtml(id)}">Delete listing</button>
-                    ` : ""}
-                </div>
+    ${state.token
+            ? `
+            <button
+                class="button button-primary"
+                type="button"
+                data-buy-service="${escapeHtml(id)}"
+                ${isOwner ? "disabled" : ""}
+            >
+                ${isOwner ? "Your listing" : "Book & Pay"}
+            </button>
+
+            <button
+                class="button button-outline"
+                type="button"
+                data-toggle-favorite="${escapeHtml(id)}"
+            >
+                ${isFavorite ? "♥ Saved to favorites" : "♡ Save to favorites"}
+            </button>
+        `
+            : `
+            <a class="button button-primary" href="${escapeHtml(accountUrl())}">
+                Sign in to book
+            </a>
+        `
+        }
+
+    ${isOwner ? `
+        <button class="button button-outline"
+            type="button"
+            data-edit-service="${escapeHtml(id)}">
+            Edit listing
+        </button>
+
+        <button class="danger-button"
+            type="button"
+            data-delete-service="${escapeHtml(id)}">
+            Delete listing
+        </button>
+    ` : ""}
+</div>
             </div>
         </div>
     `;
+}
+
+async function buyService(serviceId) {
+    if (!state.token) {
+        requireLogin();
+        return;
+    }
+
+    if (!window.Razorpay) {
+        setToast("Payment gateway could not be loaded.");
+        return;
+    }
+
+    if (!state.currentService) {
+        setToast("Service information is unavailable.");
+        return;
+    }
+
+    const service = state.currentService;
+
+    if (ownerId(service) === state.user?.id) {
+        setToast("You cannot purchase your own service.");
+        return;
+    }
+
+    const button = document.querySelector(
+        `[data-buy-service="${CSS.escape(serviceId)}"]`
+    );
+
+    if (button) {
+        button.disabled = true;
+        button.textContent = "Initializing payment...";
+    }
+
+    try {
+        // Step 1: Create order on backend
+        const data = await api("/payments/create-order", {
+            method: "POST",
+            body: JSON.stringify({ serviceId }),
+        });
+
+        const { order, payment } = data;
+
+        if (
+            !payment?.razorpayOrderId ||
+            !payment?.keyId ||
+            !order?.amountPaise
+        ) {
+            throw new Error("Invalid payment initialization response.");
+        }
+
+        // Step 2: Open Razorpay Checkout
+        const options = {
+            key: payment.keyId,
+
+            amount: payment.amount,
+            currency: payment.currency,
+
+            name: "LocalLoop",
+            description: service.name,
+
+            order_id: payment.razorpayOrderId,
+
+            prefill: {
+                name: state.user?.name || "",
+                email: state.user?.email || "",
+            },
+
+            theme: {
+                color: "#245C49",
+            },
+
+            modal: {
+                ondismiss: () => {
+                    setToast("Payment window closed.");
+                },
+            },
+
+            // Step 3: Send Razorpay response to backend
+            handler: async function (response) {
+                try {
+                    setToast("Verifying payment...");
+
+                    const verification = await api("/payments/verify", {
+                        method: "POST",
+                        body: JSON.stringify({
+                            razorpay_order_id:
+                                response.razorpay_order_id,
+
+                            razorpay_payment_id:
+                                response.razorpay_payment_id,
+
+                            razorpay_signature:
+                                response.razorpay_signature,
+                        }),
+                    });
+
+                    if (verification.paymentStatus === "captured") {
+                        setToast("Payment successful! Booking confirmed.");
+                    } else if (verification.paymentStatus === "failed") {
+                        setToast("Payment failed. Please try again.");
+                    } else {
+                        setToast(
+                            "Payment is being processed. Please check your booking status."
+                        );
+                    }
+
+                } catch (error) {
+                    console.error("Payment verification error:", error);
+
+                    setToast(
+                        "Payment submitted, but verification is pending. Do not pay again until you check the payment status."
+                    );
+                }
+            },
+        };
+
+        const checkout = new Razorpay(options);
+
+        checkout.on("payment.failed", function (response) {
+            console.error("Payment failed:", response.error);
+
+            setToast(
+                response.error.description ||
+                "Payment failed. Please try again."
+            );
+        });
+
+        checkout.open();
+
+    } catch (error) {
+        console.error("Checkout initialization error:", error);
+        setToast(error.message || "Could not initialize payment.");
+
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.textContent = "Book & Pay";
+        }
+    }
 }
 
 async function toggleFavorite(id) {
@@ -799,6 +969,13 @@ function handleDelegatedClick(event) {
     const favoriteId = target.dataset.toggleFavorite;
     if (favoriteId) {
         toggleFavorite(favoriteId);
+        return;
+    }
+
+    const buyServiceId = target.dataset.buyService;
+
+    if (buyServiceId) {
+        buyService(buyServiceId);
         return;
     }
 

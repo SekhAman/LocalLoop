@@ -5,7 +5,10 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "test": "vitest run"
+    "dev": "nodemon index.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "node --check index.js && node --check app.js && node --check frontend/app.js && node --check frontend/account.js"
   },
   "keywords": [],
   "author": "",

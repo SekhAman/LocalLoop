@@ -30,6 +30,8 @@ const Order = require("./models/order");
 const Payment = require("./models/payment");
 const razorpay = require("./utils/razorpay");
 const WebhookEvent = require("./models/webhookEvent");
+const requestLogger = require("./middleware/requestLogger");
+const logger = require("./utils/logger");
 
 const cors = require("cors");
 
@@ -41,11 +43,33 @@ const app = express();
 
 // Move your current middleware setup here:
 app.set("trust proxy", 1);
+
 app.use(helmet());
 
+const allowedOrigins = (
+    process.env.FRONTEND_URLS ||
+    process.env.FRONTEND_URL ||
+    "http://127.0.0.1:5000,http://localhost:5000"
+)
+    .split(",")
+    .map(origin => origin.trim())
+    .filter(Boolean);
+
 app.use(cors({
-    origin: process.env.FRONTEND_URL || "http://127.0.0.1:5000"
+    origin(origin, callback) {
+        // Allow server-to-server requests and local scripts without Origin.
+        if (!origin || allowedOrigins.includes(origin)) {
+            return callback(null, true);
+        }
+
+        return callback(new Error("Origin not allowed by CORS"));
+    },
+    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    exposedHeaders: ["X-Request-ID"],
 }));
+
+app.use(requestLogger);
 
 
 app.post(
@@ -283,7 +307,9 @@ app.post(
 );
 
 
-app.use(express.json());
+app.use(express.json({
+    limit: "100kb",
+}));
 
 
 
@@ -293,6 +319,18 @@ const authLimiter = rateLimit({
     standardHeaders: "draft-8",
     legacyHeaders: false,
 });
+
+const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 300,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    skip: (req) =>
+        req.path === "/health/live" ||
+        req.path === "/health/ready",
+});
+
+app.use(apiLimiter);
 
 
 /*=======================================
@@ -1957,6 +1995,31 @@ app.use(
     swaggerUi.serve,
     swaggerUi.setup(openApiDocument)
 );
+
+app.get("/health/live", (req, res) => {
+    return res.status(200).json({
+        status: "alive",
+        timestamp: new Date().toISOString(),
+    });
+});
+
+app.get("/health/ready", (req, res) => {
+    const databaseReady =
+        mongoose.connection.readyState === 1;
+
+    if (!databaseReady) {
+        return res.status(503).json({
+            status: "not_ready",
+            database: "disconnected",
+        });
+    }
+
+    return res.status(200).json({
+        status: "ready",
+        database: "connected",
+        timestamp: new Date().toISOString(),
+    });
+});
 
 // Centralized error handling — must come after all routes
 app.use(errorHandler);
